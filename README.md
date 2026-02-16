@@ -141,6 +141,66 @@ python bot.py --out recommendations.json --posted posted.json --sleep 0.2 --disc
 - `--max`: max new Steam items per run, `0` = all
 - `--env`: path to `.env` file (default: `.env`)
 
+## Systemd Setup (Linux)
+
+Run the bot as a persistent background service with automatic restart.
+
+### 1. Create virtual environment and install dependencies
+
+```bash
+cd /home/VNInfoBot
+sudo apt update
+sudo apt install -y python3-venv
+python3 -m venv .venv
+/home/VNInfoBot/.venv/bin/python -m pip install --upgrade pip
+/home/VNInfoBot/.venv/bin/python -m pip install discord.py
+```
+
+### 2. Create systemd unit file
+
+Create `/etc/systemd/system/vninfo-bot.service`:
+
+```ini
+[Unit]
+Description=VN.info Steam+WordPress Discord Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=VNInfoBot
+WorkingDirectory=/home/VNInfoBot
+ExecStart=/home/VNInfoBot/.venv/bin/python /home/VNInfoBot/bot.py --env /home/VNInfoBot/.env --log-file /home/VNInfoBot/bot.log
+Restart=always
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
+```
+
+### 3. Enable and start service
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable vninfo-bot
+sudo systemctl restart vninfo-bot
+```
+
+### 4. Verify service and logs
+
+```bash
+sudo systemctl status vninfo-bot
+journalctl -u vninfo-bot -f
+tail -f /home/VNInfoBot/bot.log
+```
+
+### Common service errors
+
+- `status=203/EXEC`: wrong path in `ExecStart` (Python or script missing).
+- `No module named 'discord'`: dependency installed for different Python interpreter.
+- `externally-managed-environment`: install in venv, not system Python.
+
 ## Typical Troubleshooting
 
 - **Bot is offline in Discord**

@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import datetime
 import html as html_lib
+import io
 import json
 import os
 import re
@@ -59,6 +60,35 @@ class AppConfig:
     wordpress_posts_api_url: str | None
     wordpress_discord_channel_id: str | None
     wordpress_posted_path: str
+
+
+class TeeStream(io.TextIOBase):
+    """Mirror stream writes to both terminal and a file."""
+
+    def __init__(self, primary: io.TextIOBase, secondary: io.TextIOBase):
+        self.primary = primary
+        self.secondary = secondary
+
+    def write(self, s: str) -> int:
+        self.primary.write(s)
+        self.secondary.write(s)
+        return len(s)
+
+    def flush(self) -> None:
+        self.primary.flush()
+        self.secondary.flush()
+
+
+def setup_file_logging(log_path: str) -> io.TextIOBase:
+    """Append all stdout/stderr output to log_path."""
+    log_dir = os.path.dirname(log_path)
+    if log_dir:
+        os.makedirs(log_dir, exist_ok=True)
+    log_file = open(log_path, "a", encoding="utf-8", buffering=1)
+    sys.stdout = TeeStream(sys.stdout, log_file)
+    sys.stderr = TeeStream(sys.stderr, log_file)
+    print(f"Logging to {os.path.abspath(log_path)}")
+    return log_file
 
 
 def load_env_file(path: str) -> dict[str, str]:
@@ -741,11 +771,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--env", default=".env", help="Path to .env file with Discord credentials")
     parser.add_argument("--posted", default="posted.json", help="Path to posted state JSON file")
     parser.add_argument("--discord-sleep", type=float, default=1.0, help="Delay between Discord messages")
+    parser.add_argument("--log-file", default="bot.log", help="Path to log file (captures stdout/stderr)")
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    _log_handle = setup_file_logging(args.log_file)
     config = build_config(args)
     app = BotApp(config)
     app.run_forever()
