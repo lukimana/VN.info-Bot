@@ -1,0 +1,5 @@
+.env
+posted.json
+wordpress_posted.json
+recommendations.json
+__pycache__/
